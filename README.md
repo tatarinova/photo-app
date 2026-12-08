@@ -39,7 +39,7 @@ This project is still evolving, but the base architecture is already in place an
 1. A new photo is uploaded to the S3 bucket (`originals/` folder).
 2. The upload triggers a Lambda function.
 3. The Lambda function generates a thumbnail.
-4. The thumbnail is stored in the same bucket (`thumbnails/` folder).
+4. The thumbnail is stored in the same bucket (`miniatures/` folder).
 5. The Lambda function also writes photo metadata into DynamoDB.
 6. The frontend displays the gallery through the backend API.
 

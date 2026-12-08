@@ -1,5 +1,5 @@
 '''
-WARNING : if you modify this file --> regenerate and commit lambda_function.zip
+WARNING : if you modify this file --> regenerate and commit lambda_miniature.zip
 '''
 
 import os

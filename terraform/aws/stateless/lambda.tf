@@ -76,8 +76,8 @@ resource "aws_lambda_function" "thumbnail_generator" {
   role          = aws_iam_role.lambda_thumbnail_role.arn
 
   # ZIP file containing the Python script (gen_photo_miniatures.py) and dependencies (Pillow)
-  filename         = "../../../lambda/lambda_function.zip"
-  source_code_hash = filebase64sha256("../../../lambda/lambda_function.zip")
+  filename         = "../../../lambda/lambda_miniature.zip"
+  source_code_hash = filebase64sha256("../../../lambda/lambda_miniature.zip")
 
   handler = "gen_photo_miniatures.lambda_handler" # Python file (gen_photo_miniatures) and handler function (lambda_handler)
   runtime = "python3.9"          # Python runtime version

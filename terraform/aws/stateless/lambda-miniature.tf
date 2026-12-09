@@ -20,7 +20,7 @@ resource "aws_iam_role" "lambda_thumbnail_role" {
 # 2. IAM policy for the lambda
 resource "aws_iam_policy" "lambda_thumbnail_policy" {
   name        = "${local.resource_name}-lambda-thumbnail-policy"
-  description = "Droits pour lire/ecrire dans S3 et maj DynamoDB"
+  description = "Permissions to read originals, write thumbnails in S3 et update DynamoDB"
 
   policy = jsonencode({
     Version = "2012-10-17"
@@ -63,8 +63,8 @@ resource "aws_iam_policy" "lambda_thumbnail_policy" {
   })
 }
 
-# Attach policy to the role
-resource "aws_iam_role_policy_attachment" "lambda_policy_attach" {
+# Attach policy to Lambda role
+resource "aws_iam_role_policy_attachment" "lambda_thumbnail_policy_attach" {
   role       = aws_iam_role.lambda_thumbnail_role.name
   policy_arn = aws_iam_policy.lambda_thumbnail_policy.arn
 }
@@ -96,9 +96,9 @@ resource "aws_lambda_function" "thumbnail_generator" {
 }
 
 
-# 4. Allow S3 to invoke the Lambda
-resource "aws_lambda_permission" "allow_bucket" {
-  statement_id  = "AllowExecutionFromS3Bucket"
+# 4. Allow S3 to invoke thumbnail Lambda
+resource "aws_lambda_permission" "allow_bucket_thumbnail" {
+  statement_id  = "AllowExecutionFromS3BucketThumbnail"
   action        = "lambda:InvokeFunction"
   function_name = aws_lambda_function.thumbnail_generator.arn
   principal     = "s3.amazonaws.com"

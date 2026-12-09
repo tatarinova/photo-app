@@ -119,6 +119,15 @@ resource "aws_s3_bucket_notification" "bucket_notification" {
     filter_suffix = ".jpg" # target only images
   }
 
+  lambda_function {
+    lambda_function_arn = aws_lambda_function.watermark_generator.arn
+    events              = ["s3:ObjectCreated:*"]
+    # anti-infinite loop security
+    filter_prefix = "originals/"
+    filter_suffix = ".jpg" # target only images
+  }
+
   # Ensure permission is created (step 4) BEFORE configuring notification
-  depends_on = [aws_lambda_permission.allow_bucket]
+  depends_on = [aws_lambda_permission.allow_bucket_thumbnail, 
+                aws_lambda_permission.allow_bucket_watermark]
 }

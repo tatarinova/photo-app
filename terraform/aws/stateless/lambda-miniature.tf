@@ -96,16 +96,19 @@ resource "aws_lambda_function" "thumbnail_generator" {
 }
 
 
-# 4. Allow S3 to invoke thumbnail Lambda
-resource "aws_lambda_permission" "allow_bucket_thumbnail" {
-  statement_id  = "AllowExecutionFromS3BucketThumbnail"
+# 4. Allow SNS to invoke thumbnail Lambda
+resource "aws_lambda_permission" "allow_sns_thumbnail" {
+  statement_id  = "AllowExecutionFromSNSThumbnail"
   action        = "lambda:InvokeFunction"
   function_name = aws_lambda_function.thumbnail_generator.arn
-  principal     = "s3.amazonaws.com"
-  source_arn    = data.terraform_remote_state.stateful.outputs.bucket_arn
+  principal     = "sns.amazonaws.com"
+  source_arn    = aws_sns_topic.photo_uploaded.arn
 }
 
-
-# 5. S3 event notification trigger
-###### NOTE : use SNS notifications for both lambda (thumbnail, watermark)
-######        go to : s3-notifications.tf
+# 5. Subscribe thumbnail Lambda to photo upload SNS topic 
+resource "aws_sns_topic_subscription" "thumbnail_from_sns" {
+  topic_arn = aws_sns_topic.photo_uploaded.arn
+  protocol  = "lambda"
+  endpoint  = aws_lambda_function.thumbnail_generator.arn
+  depends_on = [aws_lambda_permission.allow_sns_thumbnail]
+}

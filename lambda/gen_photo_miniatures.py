@@ -6,6 +6,7 @@ import os
 import urllib.parse  ### encoding / decoding
 import boto3
 from PIL import Image
+import json
 
 # Initialize AWS clients globally
 s3_client = boto3.client('s3')
@@ -17,16 +18,19 @@ DESTINATION_PREFIX = os.environ['DESTINATION_PREFIX'] # "miniatures/"
 
 table = dynamodb.Table(TABLE_NAME)
 
-def lambda_handler(event, context):
+def lambda_handler(event: dict, context: object) -> dict:
     """
-    Main function triggered automatically by an S3 event (ObjectCreated)
+    Handle S3 ObjectCreated events via SNS on originals/ and write to miniatures/
     """
     try:
-        # 1. Extract S3 event information
-        record = event['Records'][0]
+        # 1. Extract S3 event payload from SNS message
+        sns_record = event["Records"][0]["Sns"]
+        s3_event = json.loads(sns_record["Message"])
+        record = s3_event["Records"][0]
+
         bucket_name = record['s3']['bucket']['name']
         
-        # decode potential URL-encoded characters in the S3 object key (e.g., spaces as %20)
+        # decode URL-encoded characters in the S3 object key (e.g., spaces as %20)
         raw_key = record['s3']['object']['key']
         source_key = urllib.parse.unquote_plus(raw_key, encoding='utf-8')
         
@@ -56,8 +60,12 @@ def lambda_handler(event, context):
         # 5. Build destination key for the thumbnail (miniatures/mon_image.jpg)
         destination_key = f"{DESTINATION_PREFIX}{file_name}"
 
-        # 6. Upload generated thumbnail to S3 with dynamic content type 
-        s3_client.upload_file(upload_path, bucket_name, destination_key, ExtraArgs={"ContentType": "image/jpeg"} )
+        # 6. Upload generated thumbnail to S3 
+        s3_client.upload_file(upload_path, 
+                              bucket_name, 
+                              destination_key, 
+                              ExtraArgs={"ContentType": "image/jpeg"} )
+        
         print(f"Thumbnail successfully uploaded to: {destination_key}")
 
         # 7. Get file size of the thumbnail in bytes

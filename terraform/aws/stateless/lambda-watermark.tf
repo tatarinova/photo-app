@@ -81,15 +81,20 @@ resource "aws_lambda_function" "watermark_generator" {
   }
 }
 
-# 4. Allow S3 to invoke watermark Lambda
-resource "aws_lambda_permission" "allow_bucket_watermark" {
-  statement_id  = "AllowExecutionFromS3BucketWatermark"
+# 4. Allow SNS to invoke watermark Lambda
+resource "aws_lambda_permission" "allow_sns_watermark" {
+  statement_id  = "AllowExecutionFromSNSWatermark"
   action        = "lambda:InvokeFunction"
   function_name = aws_lambda_function.watermark_generator.arn
-  principal     = "s3.amazonaws.com"
-  source_arn    = data.terraform_remote_state.stateful.outputs.bucket_arn
+  principal     = "sns.amazonaws.com"
+  source_arn    = aws_sns_topic.photo_uploaded.arn
 }
 
-# 5. S3 event notification trigger
-### WARNING : bucket notification for this lambda is added 
-###           inside the bucket notification block in lambda-miniature.tf
+# 5. Subscribe watermark Lambda to photo upload SNS topic
+resource "aws_sns_topic_subscription" "watermark_from_sns" {
+  topic_arn = aws_sns_topic.photo_uploaded.arn
+  protocol  = "lambda"
+  endpoint  = aws_lambda_function.watermark_generator.arn
+  depends_on = [aws_lambda_permission.allow_sns_watermark]
+}
+

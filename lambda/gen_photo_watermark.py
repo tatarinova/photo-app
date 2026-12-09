@@ -8,6 +8,7 @@ import os
 import urllib.parse
 import boto3
 from PIL import Image, ImageDraw, ImageFont
+import json
 
 # Initialize AWS S3 client outside the handler for reuse across warm invocations
 s3_client = boto3.client("s3")
@@ -137,43 +138,73 @@ def apply_diagonal_text_watermark(
 
 
 def lambda_handler(event, context):
-    """Handle S3 ObjectCreated events on originals/ and write to watermarks/."""
+    """Handle S3 ObjectCreated events via SNS on originals/ and write to watermarks/"""
     dest_prefix = os.environ.get("DESTINATION_PREFIX", DEFAULT_DESTINATION_PREFIX).strip("/")
     watermark_text = os.environ.get("WATERMARK_TEXT", DEFAULT_WATERMARK_TEXT)
     font_path = _resolve_font_path()
 
-    for record in event.get("Records", []):
-        bucket = record["s3"]["bucket"]["name"]
-        key = urllib.parse.unquote_plus(record["s3"]["object"]["key"])
+    try:
+        # 1. Extract S3 event payload from SNS message
+        sns_record = event["Records"][0]["Sns"]
+        s3_event = json.loads(sns_record["Message"])
+        record = s3_event["Records"][0]
 
-        # Guard against unexpected prefixes or folder placeholder objects
-        if not key.startswith("originals/") or key.endswith("/"):
-            continue
+        bucket_name = record["s3"]["bucket"]["name"]
 
-        filename = key.rsplit("/", 1)[-1]
-        if not filename:
-            continue
+        # decode URL-encoded characters in the S3 object key (e.g., spaces as %20)
+        raw_key = record["s3"]["object"]["key"]
+        source_key = urllib.parse.unquote_plus(raw_key, encoding="utf-8")
 
-        response = s3_client.get_object(Bucket=bucket, Key=key)
-        original_bytes = response["Body"].read()
+        print(f"Processing image: {source_key} in bucket {bucket_name}")
+
+        # 2. Prepare temporary paths
+        file_name = os.path.basename(source_key)
+        download_path = f"/tmp/{file_name}"
+        upload_path = f"/tmp/watermark_{file_name}"
+
+        # 3. Download original file from S3 to Lambda temp storage
+        s3_client.download_file(bucket_name, source_key, download_path)
+
+        # 4. Process image with watermark
+        with open(download_path, "rb") as image_file:
+            original_bytes = image_file.read()
 
         watermarked_bytes = apply_diagonal_text_watermark(
-            image_bytes=original_bytes,
-            watermark_text=watermark_text,
-            font_path=font_path,
-            angle_degrees=-30.0,
-            opacity=85,
-        )
+                                                    image_bytes=original_bytes,
+                                                    watermark_text=watermark_text,
+                                                    font_path=font_path,
+                                                    angle_degrees=-30.0,
+                                                    opacity=85,
+                                                )
+        # save watermark temporarily
+        with open(upload_path, "wb") as output_file:
+            output_file.write(watermarked_bytes)
 
-        # Normalize output extension to .jpg since output is encoded as JPEG
-        base_name, _ = os.path.splitext(filename)
-        dest_key = f"{dest_prefix}/{base_name}.jpg"
+        # 5. Build destination key
+        destination_key = f"{dest_prefix}{file_name}"
 
-        s3_client.put_object(
-            Bucket=bucket,
-            Key=dest_key,
-            Body=watermarked_bytes,
-            ContentType="image/jpeg",
-        )
+        # 6. Upload generated image to S3
+        s3_client.upload_file(upload_path,
+                              bucket_name,
+                              destination_key,
+                              ExtraArgs={"ContentType": "image/jpeg"} )
 
-    return {"statusCode": 200, "body": "Watermark processing completed"}
+        print(f"Watermark successfully uploaded to: {destination_key}")
+
+        # 7. Get generated file size in bytes
+        file_size = os.path.getsize(upload_path)
+
+        # 8. No metadata storage required for watermark 
+
+        # 9. Clean up temporary files
+        os.remove(download_path)
+        os.remove(upload_path)
+
+        return {
+            "statusCode": 200,
+            "body": f"Watermark created for {file_name}"
+        }
+
+    except Exception as e:
+        print(f"Error processing watermark: {str(e)}")
+        raise e

@@ -69,7 +69,7 @@ resource "aws_lambda_function" "watermark_generator" {
   runtime = "python3.9"
 
   # Increase RAM and timeout for image processing (default : 128, 3 sec)
-  memory_size = 512
+  memory_size = 1024
   timeout     = 15
 
   # Pass non-committed domain_name from terraform.tfvars via environment variables

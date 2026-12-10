@@ -77,6 +77,7 @@ resource "aws_lambda_function" "watermark_generator" {
     variables = {
       WATERMARK_TEXT     = var.domain_name
       DESTINATION_PREFIX = "watermarks/"
+      WATERMARK_OPACITY  = "60"
     }
   }
 }

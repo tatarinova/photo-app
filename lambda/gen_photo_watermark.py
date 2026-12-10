@@ -143,6 +143,7 @@ def lambda_handler(event, context):
     DESTINATION_PREFIX = os.environ['DESTINATION_PREFIX'] # "watermarks/"
     watermark_text = os.environ["WATERMARK_TEXT"]
     font_path = _resolve_font_path()
+    watermark_opacity = int(os.environ.get("WATERMARK_OPACITY", "60"))
 
     try:
         # 1. Extract S3 event payload from SNS message
@@ -175,8 +176,7 @@ def lambda_handler(event, context):
                                                     watermark_text=watermark_text,
                                                     font_path=font_path,
                                                     angle_degrees=-30.0,
-                                                    opacity=85,
-                                                )
+                                                    opacity=watermark_opacity)
         # save watermark temporarily
         with open(upload_path, "wb") as output_file:
             output_file.write(watermarked_bytes)

@@ -15,9 +15,11 @@ async function loadPhotos() {
         const card = document.createElement("div");
 
         card.className = "photo-card";
+        
+        const openUrl = photo.watermark_url || photo.original_url;
 
         card.innerHTML = `
-            <a href="${photo.original_url}" target="_blank">
+            <a href="${openUrl}" target="_blank" rel="noopener noreferrer">
                 <img src="${photo.thumbnail_url}" alt="${photo.filename}">
             </a>
         `;

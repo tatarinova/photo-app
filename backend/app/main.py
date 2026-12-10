@@ -11,6 +11,7 @@ from app.dynamodb import (  save_photo_metadata,
 from app.config import ADMIN_USERNAME, ADMIN_PASSWORD
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 import secrets
+import os
 
 app = FastAPI(root_path="/api")
 
@@ -83,12 +84,20 @@ def list_photos():
         thumb_url = generate_presigned_url(item["thumbnail_s3_key"])
         orig_url = generate_presigned_url(item["original_s3_key"])
 
+        # build watermark key in watermarks/ - matching gen_photo_watermark.py output (.jpg)
+        source_filename = item.get("original_filename") or os.path.basename(item["original_s3_key"])
+        base_name, _ = os.path.splitext(source_filename)
+        watermark_key = f"watermarks/{base_name}.jpg"
+        watermark_url = generate_presigned_url(watermark_key)
+
+
         photos.append({
             "photo_id": item["photo_id"],
             "filename": item["original_filename"],
             "upload_date": item.get("upload_date"),
             "thumbnail_url": thumb_url,
             "original_url": orig_url,
+            "watermark_url": watermark_url,
         })
 
     return {"photos": photos}

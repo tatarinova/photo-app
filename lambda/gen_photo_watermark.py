@@ -14,12 +14,11 @@ import json
 s3_client = boto3.client("s3")
 
 DEFAULT_FONT_FILE = "adlam-display-latin-400-normal.ttf"
-DEFAULT_WATERMARK_TEXT = "example.com"
-DEFAULT_DESTINATION_PREFIX = "watermarks/"
-
 
 def _resolve_font_path() -> str:
-    """Resolve the font path inside the Lambda package (lambda/assets/)."""
+    """
+    Resolve the font path inside the Lambda package (lambda/assets/).
+    """
     font_filename = os.environ.get("WATERMARK_FONT_FILE", DEFAULT_FONT_FILE)
     base_dir = os.path.dirname(os.path.abspath(__file__))
     return os.path.join(base_dir, "assets", font_filename)
@@ -57,90 +56,92 @@ def _compute_diagonal_positions(
     return positions
 
 
-def apply_diagonal_text_watermark(
-    image_bytes: bytes,
-    watermark_text: str,
-    font_path: str,
-    angle_degrees: float = -30.0,
-    opacity: int = 85,
-    jpeg_quality: int = 85,
-) -> bytes:
+def apply_diagonal_text_watermark(  image_bytes: bytes,
+                                    watermark_text: str,
+                                    font_path: str,
+                                    angle_degrees: float = -30.0,
+                                    opacity: int = 85,
+                                    jpeg_quality: int = 85,
+                                    ) -> bytes:
     """
-    Overlay a semi-transparent diagonal text watermark repeated 5-6 times
-    across the image, returning JPEG bytes.
+    Add a repeated diagonal text watermark on image.
+    The function returns a JPEG image as bytes.
     """
-    with Image.open(io.BytesIO(image_bytes)) as raw_img:
-        base_rgba = raw_img.convert("RGBA")
 
-    width, height = base_rgba.size
+    # Open image from bytes
+    with Image.open(io.BytesIO(image_bytes)) as img:
+        # Convert image to RGBA for transparency support
+        base_image = img.convert("RGBA")
 
-    # Scale font size proportionally to image width so it adapts to any resolution
-    font_size = max(18, int(width * 0.032))
+    width, height = base_image.size
+
+    # Create watermark overlay with the same size as the image
+    overlay = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+
+    # Adapt font size depending on image width
+    font_size = max(18, int(width * 0.03))
+
     font = ImageFont.truetype(font_path, font_size)
 
-    # Measure text bounding box using a dummy draw context
-    dummy_draw = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
-    bbox = dummy_draw.textbbox((0, 0), watermark_text, font=font)
-    text_width = max(1, bbox[2] - bbox[0])
-    text_height = max(1, bbox[3] - bbox[1])
+    # Calculate text size
+    temp_draw = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
 
-    # Create a padded canvas before rotation so rotated edges are not clipped
-    diagonal_span = int(math.hypot(width, height)) + max(text_width, text_height) * 2
-    pattern_layer = Image.new("RGBA", (diagonal_span, diagonal_span), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(pattern_layer)
+    bbox = temp_draw.textbbox((0, 0), watermark_text, font=font)
 
-    # Offset to center the image area inside the larger rotation canvas
-    offset_x = (diagonal_span - width) // 2
-    offset_y = (diagonal_span - height) // 2
+    text_width = bbox[2] - bbox[0]
+    text_height = bbox[3] - bbox[1]
 
-    positions = _compute_diagonal_positions(
-        img_width=width,
-        img_height=height,
-        text_width=text_width,
-        text_height=text_height,
-        target_count=6,
-    )
+    # Create one small rotated watermark image
+    text_layer = Image.new("RGBA",
+                            (text_width + 40, text_height + 40),
+                            (0, 0, 0, 0))
 
-    # Semi-transparent white fill (adjust RGB if you prefer dark text on light photos)
-    fill_color = (255, 255, 255, max(0, min(255, opacity)))
+    text_draw = ImageDraw.Draw(text_layer)
 
-    for x, y in positions:
-        draw.text(
-            (offset_x + x - bbox[0], offset_y + y - bbox[1]),
-            watermark_text,
-            font=font,
-            fill=fill_color,
-        )
+    text_draw.text((20, 20),
+                    watermark_text,
+                    font=font,
+                    fill=(255, 255, 255, opacity),)
 
-    # Rotate the text grid diagonally and crop back to original dimensions
-    rotated_layer = pattern_layer.rotate(
-        angle_degrees,
-        expand=False,
-        resample=Image.Resampling.BICUBIC,
-    )
+    # Rotate only the text, not the whole image
+    rotated_text = text_layer.rotate(angle_degrees,
+                                    expand=True,
+                                    resample=Image.Resampling.BICUBIC,)
 
-    crop_left = (diagonal_span - width) // 2
-    crop_top = (diagonal_span - height) // 2
-    overlay = rotated_layer.crop((crop_left, crop_top, crop_left + width, crop_top + height))
+    rotated_width, rotated_height = rotated_text.size
 
-    # Composite watermark layer over base image and flatten to RGB for JPEG export
-    watermarked_rgb = Image.alpha_composite(base_rgba, overlay).convert("RGB")
+    # Calculate spacing between watermarks
+    step_x = max(rotated_width * 2, width // 3)
+    step_y = max(rotated_height * 2, height // 3)
 
-    output_buffer = io.BytesIO()
-    watermarked_rgb.save(
-        output_buffer,
-        format="JPEG",
-        quality=jpeg_quality,
-        optimize=True,
-    )
-    output_buffer.seek(0)
-    return output_buffer.getvalue()
+    # Draw multiple watermarks across the image
+    for y in range(-rotated_height, height, step_y):
+        for x in range(-rotated_width, width, step_x):
+            overlay.alpha_composite(rotated_text,(x, y))
+
+    # Merge watermark with original image
+    result = Image.alpha_composite(base_image, overlay)
+
+    # Convert RGBA to RGB because JPEG does not support transparency
+    result = result.convert("RGB")
+
+    # Export final JPEG image
+    output = io.BytesIO()
+
+    result.save(output,
+                format="JPEG",
+                quality=jpeg_quality,
+                optimize=True,)
+
+    return output.getvalue()
 
 
 def lambda_handler(event, context):
-    """Handle S3 ObjectCreated events via SNS on originals/ and write to watermarks/"""
-    dest_prefix = os.environ.get("DESTINATION_PREFIX", DEFAULT_DESTINATION_PREFIX).strip("/")
-    watermark_text = os.environ.get("WATERMARK_TEXT", DEFAULT_WATERMARK_TEXT)
+    """
+    Handle S3 ObjectCreated events via SNS on originals/ and write to watermarks/
+    """
+    DESTINATION_PREFIX = os.environ['DESTINATION_PREFIX'] # "watermarks/"
+    watermark_text = os.environ["WATERMARK_TEXT"]
     font_path = _resolve_font_path()
 
     try:
@@ -181,7 +182,7 @@ def lambda_handler(event, context):
             output_file.write(watermarked_bytes)
 
         # 5. Build destination key
-        destination_key = f"{dest_prefix}{file_name}"
+        destination_key = f"{DESTINATION_PREFIX}{file_name}"
 
         # 6. Upload generated image to S3
         s3_client.upload_file(upload_path,

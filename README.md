@@ -45,7 +45,7 @@ This project is still evolving, but the base architecture is already in place an
 4. The thumbnail is stored in the same bucket (`miniatures/` folder).
 5. The Lambda function also writes photo metadata into DynamoDB.
 6. Another Lambda function adds a diagonal watermark to the original image.
-7. The watermarked image is stored in the same bucket (watermarks/ folder).
+7. The watermarked image is stored in the same bucket (`watermarks/` folder).
 8. The frontend displays the gallery through the backend API.
 
 Photos can be added in two ways:
@@ -98,10 +98,8 @@ This makes it possible to update app configuration without recreating EC2 instan
 
 ## Next steps 
 
-1. Add second Lambda to generate watermarks
+1. Add a third Lambda for AI image tagging/recognition
 
-2. Add a third Lambda for AI image tagging/recognition
+2. Use DynamoDB data in the frontend
 
-3. Use DynamoDB data in the frontend
-
-4. Add filtering buttons and improve gallery search
+3. Add filtering buttons and improve gallery search

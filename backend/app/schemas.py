@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional
 
 # Model describing metadata stored in DynamoDB
@@ -11,6 +11,9 @@ class PhotoMetadata(BaseModel):
     content_type: str
     upload_date: str # ISO-8601 UTC string format
     title: Optional[str] = None
+    ai_description: Optional[str] = None
+    ai_keywords: list[str] = Field(default_factory=list)
+    ai_language: Optional[str] = None
 
 # Model returned to the Frontend (Metadata + S3 presigned URLs)
 class PhotoResponse(BaseModel):
@@ -21,3 +24,6 @@ class PhotoResponse(BaseModel):
     file_size: int
     upload_date: str
     title: Optional[str] = None
+    ai_description: Optional[str] = None
+    ai_keywords: list[str] = Field(default_factory=list)
+    ai_language: Optional[str] = None

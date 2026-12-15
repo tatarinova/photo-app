@@ -26,7 +26,8 @@ This project is still evolving, but the base architecture is already in place an
 - Exposes a Python backend API with **FastAPI**
 - Stores uploaded photos in **Amazon S3**
 - Automatically generates thumbnails with an **AWS Lambda** function
-- Automatically generates watermarked images with an another **AWS Lambda** function
+- Automatically generates watermarked images with an **AWS Lambda** function
+- Automatically generates an AI image description and keywords with an **AWS Lambda** function using **Amazon Bedrock**
 - Stores generated images in dedicated S3 folders (miniatures/ and watermarks/)
 - Stores photo metadata in **Amazon DynamoDB**
 - Runs the application in Docker containers on **EC2** instances
@@ -44,9 +45,12 @@ This project is still evolving, but the base architecture is already in place an
 3. One Lambda function generates a thumbnail.
 4. The thumbnail is stored in the same bucket (`miniatures/` folder).
 5. The Lambda function also writes photo metadata into DynamoDB.
-6. Another Lambda function adds a diagonal watermark to the original image.
-7. The watermarked image is stored in the same bucket (`watermarks/` folder).
-8. The frontend displays the gallery through the backend API.
+6. Another Lambda function adds a diagonal watermark to the original image and stores it in the watermarks/ folder.
+7. The thumbnail creation triggers a S3 notification.
+8. A 3rd Lambda function sends the thumbnail to an AI model hosted on Amazon Bedrock.
+9. The AI model generates a short image description and a list of keywords in the configured language.
+10. The Lambda function updates the existing DynamoDB record with the AI-generated description, keywords, language, and Bedrock model ID.
+11. The frontend displays the gallery through the backend API.
 
 Photos can be added in two ways:
 - directly from the AWS S3 console
@@ -54,7 +58,7 @@ Photos can be added in two ways:
 
 ## AWS & tools used
 
-- **AWS**: EC2, Auto Scaling Group, ALB, S3, DynamoDB, Lambda, SNS, ECR, IAM
+- **AWS**: EC2, Auto Scaling Group, ALB, S3, DynamoDB, Lambda, SNS, Bedrock, ECR, IAM
 - **Infrastructure as Code**: Terraform
 - **Containers**: Docker, Docker Compose
 - **CI/CD**: GitHub Actions
@@ -93,13 +97,15 @@ This makes it possible to update app configuration without recreating EC2 instan
 ├── lambda/           # AWS Lambda functions
 └── terraform/aws/
     ├── stateful/     # S3 buckets, DynamoDB, ECR
-    └── stateless/    # ALB, ASG, EC2, IAM, network, etc. 
+    └── stateless/    # ALB, ASG, EC2, Lambda, IAM, network, etc. 
 ```
 
 ## Next steps 
 
-1. Add a third Lambda for AI image tagging/recognition
+1. Improve the frontend (add "Upload" button, etc)
 
-2. Use DynamoDB data in the frontend
+2. Display the AI-generated description and keywords in the frontend.
 
-3. Add filtering buttons and improve gallery search
+3. Add filtering and search based on AI-generated keywords.
+
+4. Support multiple AI models and compare the generated results.

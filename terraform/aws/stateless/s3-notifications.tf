@@ -34,5 +34,13 @@ resource "aws_s3_bucket_notification" "bucket_notification" {
     filter_suffix = ".jpg"
   }
 
-  depends_on = [aws_sns_topic_policy.photo_uploaded_allow_s3]
+  lambda_function {
+    lambda_function_arn = aws_lambda_function.keywords_generator.arn
+    events              = ["s3:ObjectCreated:*"]
+    filter_prefix       = "miniatures/"
+    filter_suffix       = ".jpg"
+  }
+
+  depends_on = [aws_sns_topic_policy.photo_uploaded_allow_s3,
+                aws_lambda_permission.allow_bucket_keywords]
 }

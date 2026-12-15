@@ -1,4 +1,3 @@
-
 # 1. IAM role for the lambda 
 resource "aws_iam_role" "lambda_thumbnail_role" {
   name = "${local.resource_name}-lambda-thumbnail-role"
@@ -50,7 +49,7 @@ resource "aws_iam_policy" "lambda_thumbnail_policy" {
       },
 
       {
-        # allow log creation (useful for debugging)
+        # allow CloudWatch Logs 
         Effect = "Allow"
         Action = [
           "logs:CreateLogGroup",

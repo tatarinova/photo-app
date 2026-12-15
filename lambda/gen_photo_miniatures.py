@@ -12,7 +12,7 @@ import json
 s3_client = boto3.client('s3')
 dynamodb = boto3.resource('dynamodb')
 
-# env vars defined in Terraform code (ref: lambda.tf)
+# env vars defined in Terraform code (ref: lambda-miniature.tf)
 TABLE_NAME = os.environ['DYNAMODB_TABLE']
 DESTINATION_PREFIX = os.environ['DESTINATION_PREFIX'] # "miniatures/"
 

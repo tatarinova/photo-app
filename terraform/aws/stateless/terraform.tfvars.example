@@ -11,3 +11,10 @@ my_ip =
 domain_name = 
 
 alert_email = 
+
+# AI model ID in Amazon Bedrock model catalog
+ai_model_id = 
+
+ai_language = "English"
+max_keywords = "30"
+ai_context = "stock photography"

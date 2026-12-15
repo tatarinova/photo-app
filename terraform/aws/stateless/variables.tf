@@ -32,3 +32,23 @@ variable "alert_email" {
   description = "Email receiving CloudWatch/SNS alerts"
   type        = string
 }
+
+variable "ai_model_id" {
+  description = "AI model ID in Amazon Bedrock model catalog"
+  type = string
+} 
+
+variable "ai_language" {
+  description = "Expected language for AI model response"
+  type = string
+}
+
+variable "max_keywords" {
+  description = "Maximum number of keywords"
+  type = number
+} 
+
+variable "ai_context" {
+  description = "Context for prompt"
+  type = string
+}

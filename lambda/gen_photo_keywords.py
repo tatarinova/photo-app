@@ -109,12 +109,14 @@ def _update_dynamodb_metadata(photo_id: str, description: str, keywords: list[st
         UpdateExpression=(
             "SET ai_description = :desc, "
             "ai_keywords = :kw, "
-            "ai_language = :lang"
+            "ai_language = :lang, "
+            "ai_model_id = :ai_model"
         ),
         ExpressionAttributeValues={
             ":desc": description,
             ":kw": keywords,
             ":lang": AI_LANGUAGE,
+            ":ai_model": AI_MODEL_ID
         },
     )
 

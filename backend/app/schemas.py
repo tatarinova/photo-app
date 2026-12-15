@@ -14,6 +14,7 @@ class PhotoMetadata(BaseModel):
     ai_description: Optional[str] = None
     ai_keywords: list[str] = Field(default_factory=list)
     ai_language: Optional[str] = None
+    ai_model_id: Optional[str] = None
 
 # Model returned to the Frontend (Metadata + S3 presigned URLs)
 class PhotoResponse(BaseModel):
@@ -27,3 +28,4 @@ class PhotoResponse(BaseModel):
     ai_description: Optional[str] = None
     ai_keywords: list[str] = Field(default_factory=list)
     ai_language: Optional[str] = None
+    ai_model_id: Optional[str] = None

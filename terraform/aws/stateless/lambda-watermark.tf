@@ -45,6 +45,16 @@ resource "aws_iam_policy" "lambda_watermark_policy" {
           "logs:PutLogEvents"
         ]
         Resource = "arn:aws:logs:*:*:*"
+      },
+      {
+        # allow DynamoDB table updates
+        Effect = "Allow"
+        Action = [
+          "dynamodb:PutItem",
+          "dynamodb:UpdateItem",
+          "dynamodb:GetItem"
+        ]
+        Resource = data.terraform_remote_state.stateful.outputs.dynamodb_photo_metadata_arn
       }
     ]
   })
@@ -78,6 +88,7 @@ resource "aws_lambda_function" "watermark_generator" {
       WATERMARK_TEXT     = var.domain_name
       DESTINATION_PREFIX = "watermarks/"
       WATERMARK_OPACITY  = "60"
+      DYNAMODB_TABLE = data.terraform_remote_state.stateful.outputs.dynamodb_photo_metadata_name
     }
   }
 }

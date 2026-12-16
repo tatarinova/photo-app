@@ -9,11 +9,19 @@ import urllib.parse
 import boto3
 from PIL import Image, ImageDraw, ImageFont
 import json
+from datetime import datetime, timezone
 
 # Initialize AWS S3 client outside the handler for reuse across warm invocations
 s3_client = boto3.client("s3")
+dynamodb = boto3.resource('dynamodb')
 
 DEFAULT_FONT_FILE = "adlam-display-latin-400-normal.ttf"
+
+# env vars defined in Terraform code (ref: lambda-watermark.tf)
+TABLE_NAME = os.environ['DYNAMODB_TABLE']
+DESTINATION_PREFIX = os.environ['DESTINATION_PREFIX'] # "watermarks/"
+
+table = dynamodb.Table(TABLE_NAME)
 
 def _resolve_font_path() -> str:
     """
@@ -140,7 +148,7 @@ def lambda_handler(event, context):
     """
     Handle S3 ObjectCreated events via SNS on originals/ and write to watermarks/
     """
-    DESTINATION_PREFIX = os.environ['DESTINATION_PREFIX'] # "watermarks/"
+    
     watermark_text = os.environ["WATERMARK_TEXT"]
     font_path = _resolve_font_path()
     watermark_opacity = int(os.environ.get("WATERMARK_OPACITY", "60"))
@@ -195,8 +203,20 @@ def lambda_handler(event, context):
         # 7. Get generated file size in bytes
         file_size = os.path.getsize(upload_path)
 
-        # 8. No metadata storage required for watermark 
+        # 8. Write metadata to DynamoDB
+        upload_timestamp = record.get("eventTime") or datetime.now(timezone.utc).isoformat()
 
+        table.update_item(
+            Key={"photo_id": file_name},
+            UpdateExpression=("SET watermark_s3_key = :wm_key, " 
+                                "original_filename = if_not_exists(original_filename, :fname), "
+                                "upload_date = if_not_exists(upload_date, :udate)"),
+            ExpressionAttributeValues={":wm_key": destination_key, 
+                                       ":fname": file_name,
+                                       ":udate" : upload_timestamp},
+            )
+        print(f"Metadata saved in DynamoDB for: {destination_key}")
+        
         # 9. Clean up temporary files
         os.remove(download_path)
         os.remove(upload_path)

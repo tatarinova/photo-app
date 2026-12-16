@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Admin — Mafa Photo Gallery</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .hidden { display: none; }
+        #dropZone {
+            border: 2px dashed #666;
+            padding: 28px;
+            text-align: center;
+            margin: 16px 0;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+        #dropZone.dragover {
+            border-color: #0066cc;
+            background: rgba(0, 102, 204, 0.08);
+        }
+        .file-item, .admin-photo-card {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin: 8px 0;
+        }
+        .file-item img, .admin-photo-card img {
+            width: 64px;
+            height: 64px;
+            object-fit: cover;
+        }
+        #adminToolbar {
+            margin: 16px 0;
+        }
+    </style>
+</head>
+<body>
+
+<h1>ADMIN — PHOTO GALLERY</h1>
+<p><a href="/">Back to public gallery</a></p>
+<hr>
+
+<!-- Step 1 : Connection -->
+<section id="loginSection">
+    <h2>Admin connection</h2>
+    <form id="loginForm">
+        <div>
+            <label for="username">Login :</label>
+            <input type="text" id="username" required autocomplete="username">
+        </div>
+        <div>
+            <label for="password">Password :</label>
+            <input type="password" id="password" required autocomplete="current-password">
+        </div>
+        <button type="submit">Connect</button>
+    </form>
+    <p id="loginError" style="color: red;"></p>
+</section>
+
+<!-- Step 2 : Admin zone (visible only after connnection) -->
+<section id="adminPanel" class="hidden">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+        <h2>Manage photos</h2>
+        <button type="button" id="logoutBtn">Disconnect</button>
+    </div>
+
+    <!-- Upload button opens the upload zone -->
+    <button type="button" id="openUploadBtn">Upload</button>
+
+    <div id="uploadArea" class="hidden">
+        <div id="dropZone">
+            Drag and drop one or more images here
+        </div>
+
+        <ul id="fileList"></ul>
+
+        <button type="button" id="submitUploadBtn" class="hidden">Upload</button>
+        <p id="uploadStatus"></p>
+    </div>
+
+    <hr>
+
+    <!-- Delete : visible only if one or more images are selected -->
+    <div id="adminToolbar" class="hidden">
+        <button type="button" id="deleteSelectedBtn">Delete (<span id="selectedCount">0</span>)</button>
+        <span id="deleteStatus"></span>
+    </div>
+
+    <!-- List / grid of images with checkboxes -->
+    <div id="adminPhotos"></div>
+</section>
+
+<script src="admin.js"></script>
+</body>
+</html>

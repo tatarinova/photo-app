@@ -47,7 +47,7 @@ def _parse_ai_json(raw_text: str) -> tuple[str, list[str]]:
     cleaned = raw_text.strip()
     cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", cleaned, flags=re.IGNORECASE).strip()
     """
-    r"^```(?:json)?\s*|\s*```$"
+    r"^```(?:json)?\\s*|\\s*```$"
     Exemple : 
         ```json
         {"description": "Sunset over mountains", "keywords": ["sunset", "mountains"]}

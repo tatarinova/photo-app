@@ -72,20 +72,24 @@ def lambda_handler(event: dict, context: object) -> dict:
         file_size = os.path.getsize(upload_path)
 
         # 8. Write metadata to DynamoDB
-        photo_id = file_name 
-        
-        table.put_item(
-            Item={
-                "photo_id": photo_id,
-                "original_filename": file_name,
-                "original_s3_key": source_key,
-                "thumbnail_s3_key": destination_key,
-                "file_size": file_size,
-                "content_type": f"image/{img_format.lower()}",
-                "upload_date": record['eventTime']
-            }
+        table.update_item(
+            Key={"photo_id": file_name},
+            UpdateExpression=(
+                "SET thumbnail_s3_key = :thumb, "
+                "original_s3_key = if_not_exists(original_s3_key, :orig), "
+                "original_filename = if_not_exists(original_filename, :fname), "
+                "upload_date = if_not_exists(upload_date, :udate), "
+                "content_type = if_not_exists(content_type, :contype)"
+            ),
+            ExpressionAttributeValues={
+                ":thumb": destination_key,
+                ":orig": source_key,
+                ":fname": file_name,
+                ":udate": record['eventTime'],
+                ":contype": f"image/{img_format.lower()}"
+            },
         )
-        print(f"Metadata saved in DynamoDB for: {photo_id}")
+        print(f"Metadata saved in DynamoDB for: {file_name}")
 
         # 9. Clean up temporary files
         os.remove(download_path)

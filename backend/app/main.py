@@ -1,8 +1,6 @@
 from fastapi import FastAPI, File, UploadFile, HTTPException, Depends, status
 from app.s3 import upload_file_to_s3, generate_presigned_url, delete_file_from_s3
 import socket
-import uuid
-from datetime import datetime
 from app.dynamodb import (  save_photo_metadata,
                             get_photo_metadata,
                             list_all_photos_metadata,
@@ -56,17 +54,19 @@ def verify_admin(credentials: HTTPBasicCredentials = Depends(security)):
 # 1. UPLOAD PHOTO  (protected by password)
 @app.post("/photos", dependencies=[Depends(verify_admin)])
 async def upload_photo(file: UploadFile = File(...)):
-    # generate unique ID and clean S3 key
-    photo_id = str(uuid.uuid4())
-    s3_key = f"originals/{photo_id}_{file.filename}"
-    upload_time = datetime.now().isoformat()
+    filename = os.path.basename(file.filename or "")
+    if not filename:
+        raise HTTPException(status_code=400, detail="Invalid filename")
+
+    photo_id = filename
+    s3_key = f"originals/{photo_id}"
     
-    # save binary file to S3
+    # save binary file to S3 (Lambdas will process and write metadata to DynamoDB)
     upload_file_to_s3(file.file, s3_key, file.content_type)
 
     return {
         "photo_id": photo_id,
-        "filename": file.filename,
+        "filename": filename,
         "message": "uploaded successfully"
     }
 
@@ -80,24 +80,32 @@ def list_photos():
     photos = []
 
     for item in items:
-        # dynamicaly generate both temporary S3 URL types
-        thumb_url = generate_presigned_url(item["thumbnail_s3_key"])
-        orig_url = generate_presigned_url(item["original_s3_key"])
+        thumb_key = item.get("thumbnail_s3_key")
+        orig_key = item.get("original_s3_key")
+        wmark_key = item.get("watermark_s3_key")
 
-        # build watermark key in watermarks/ - matching gen_photo_watermark.py output (.jpg)
-        source_filename = item.get("original_filename") or os.path.basename(item["original_s3_key"])
-        base_name, _ = os.path.splitext(source_filename)
-        watermark_key = f"watermarks/{base_name}.jpg"
-        watermark_url = generate_presigned_url(watermark_key)
+        if not thumb_key and not orig_key and not wmark_key:
+            continue
+
+        thumb_url = generate_presigned_url(thumb_key) if thumb_key else None
+        orig_url = generate_presigned_url(orig_key) if orig_key else None
+        wmark_url = generate_presigned_url(wmark_key) if wmark_key else None
+
+        source_filename = (
+            item.get("original_filename")
+            or (os.path.basename(orig_key) if orig_key else None)
+            or (os.path.basename(wmark_key) if wmark_key else None)
+            or (os.path.basename(thumb_key) if thumb_key else item["photo_id"])
+        )
 
 
         photos.append({
             "photo_id": item["photo_id"],
-            "filename": item["original_filename"],
+            "filename": source_filename,
             "upload_date": item.get("upload_date"),
             "thumbnail_url": thumb_url,
             "original_url": orig_url,
-            "watermark_url": watermark_url,
+            "watermark_url": wmark_url,
         })
 
     return {"photos": photos}
@@ -106,15 +114,22 @@ def list_photos():
 # 3. DELETE PHOTO (password protected)
 @app.delete("/photos/{photo_id}", dependencies=[Depends(verify_admin)])
 def delete_photo(photo_id: str):
-    # step 1: retrieve metadata to get the s3_key
-    item = get_photo_metadata(photo_id) 
+    clean_id = os.path.basename(photo_id)
+    # step 1: retrieve metadata to get the original_key, thumbnail_key and watermark_key
+    item = get_photo_metadata(clean_id) 
     if not item:
         raise HTTPException(status_code=404, detail="Photo not found")
 
-    # step 2: Delete binary file from S3
-    delete_file_from_s3(item["s3_key"])
+    original_key = item.get("original_s3_key")
+    thumbnail_key = item.get("thumbnail_s3_key")
+    watermark_key = item.get("watermark_s3_key")
+
+    # step 2: Delete binary files from each folder of S3 (original/, miniatures/, watermarks/)
+    for key in (original_key, thumbnail_key, watermark_key):
+        if key:
+            delete_file_from_s3(key)
 
     # step 3: delete entry from DynamoDB
-    delete_photo_metadata(photo_id)
+    delete_photo_metadata(clean_id)
 
-    return {"photo_id": photo_id, "message": "deleted successfully"}
+    return {"photo_id": clean_id, "message": "deleted successfully"}

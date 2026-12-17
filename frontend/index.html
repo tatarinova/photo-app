@@ -11,7 +11,34 @@
 
 <hr>
 
-<div id="gallery"></div>
+<div id="layout">
+    <div id="gallery"></div>
+
+    <aside id="photoDetails" class="hidden">
+        <button type="button" id="closeDetailsBtn" aria-label="Fermer">✕</button>
+        <img id="detailPreview" src="" alt="">
+        <h2 id="detailFilename"></h2>
+
+        <div class="detail-block">
+            <h3>Description</h3>
+            <p id="detailDescription">—</p>
+        </div>
+
+        <div class="detail-block">
+            <h3>Key words</h3>
+            <div id="detailKeywords" class="keywords-list"></div>
+        </div>
+
+        <div class="detail-block">
+            <h3>AI model</h3>
+            <p id="detailModel">—</p>
+        </div>
+
+        <a id="detailFullLink" href="#" target="_blank" rel="noopener noreferrer" class="full-link">
+            Open full-size image
+        </a>
+    </aside>
+</div>
 
 <script src="app.js"></script>
 

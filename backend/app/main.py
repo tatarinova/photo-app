@@ -106,6 +106,9 @@ def list_photos():
             "thumbnail_url": thumb_url,
             "original_url": orig_url,
             "watermark_url": wmark_url,
+            "ai_description": item.get("ai_description"),
+            "ai_keywords": item.get("ai_keywords", []),
+            "ai_model_id": item.get("ai_model_id"),
         })
 
     return {"photos": photos}
